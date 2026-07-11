@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurar Auditoría - GUIOSS PRO-MAX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-[#f8fafc] min-h-screen font-sans antialiased text-slate-800">
+
+    <header class="bg-white border-b border-slate-100 px-12 py-4 flex justify-between items-center sticky top-0 z-50">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 tracking-tight">GUIOSS PRO-MAX</h1>
+            <p class="text-xs text-slate-400 font-medium">Módulo de Inicialización de Auditoría Institucional</p>
+        </div>
+        
+        <div x-data="{ open: false }" class="relative flex items-center space-x-3">
+            <div class="text-right hidden sm:block">
+                <p class="text-sm font-semibold text-slate-700">{{ request.session.usuario_nombre|default:"Leo Martinez" }}</p>
+                <p class="text-[11px] text-slate-400 font-medium">Auditor Autorizado</p>
+            </div>
+            <button @click="open = !open" class="w-10 h-10 bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center text-white font-black text-sm transition-all focus:outline-none shadow-md shadow-blue-600/10">
+                {{ request.session.usuario_nombre|slice:":2"|upper|default:"LM" }}
+            </button>
+            <div x-show="open" @click.away="open = false" x-transition class="absolute right-0 top-12 w-48 bg-white border border-slate-100 rounded-2xl shadow-xl py-2 z-50">
+                <div class="px-4 py-2 border-b border-slate-50">
+                    <p class="text-xs text-slate-400 font-medium">Acciones disponibles</p>
+                </div>
+                <a href="{% url 'logout_usuario' %}" class="flex items-center space-x-2 px-4 py-2.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition-all">
+                    <span>🚪 Cerrar Sesión</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-[1100px] mx-auto px-6 py-12">
+        <div class="bg-white rounded-3xl border border-slate-100 shadow-sm p-8 space-y-6">
+            
+            <div class="border-b border-slate-100 pb-4">
+                <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Nueva Configuración de Auditoría</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Registre la información de la organización y el software FLOSS candidato para iniciar el modelo de viabilidad.</p>
+            </div>
+
+            {% if messages %}
+                <div class="space-y-2">
+                    {% for message in messages %}
+                        <div class="p-3.5 {% if message.tags == 'success' %}bg-emerald-50 text-emerald-600 border-emerald-100{% else %}bg-red-50 text-red-600 border-red-100{% endif %} border text-xs font-semibold rounded-xl text-center shadow-sm">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form action="{% url 'guardar_configurar_auditoria' %}" method="POST" class="space-y-8">
+                {% csrf_token %}
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    
+                    <div class="space-y-4">
+                        <h3 class="text-sm font-bold text-blue-600 uppercase tracking-wider border-b border-blue-50 pb-2">🏢 Datos de la Organización</h3>
+                        
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Nombre de la Empresa / Institución:</label>
+                            <input type="text" name="nombre_empresa" required placeholder="Ej. Universidad Estatal de Milagro" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                        </div>
+
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Sector Institucional:</label>
+                            <select name="sector" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                                <option value="Público">Público</option>
+                                <option value="Privado">Privado</option>
+                                <option value="Educativo">Educativo / Académico</option>
+                                <option value="ONG">ONG / Sin Fines de Lucro</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Tamaño de la Empresa:</label>
+                            <select name="tamano_empresa" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                                <option value="Micro">Microempresa</option>
+                                <option value="Pequeña">Pequeña Empresa</option>
+                                <option value="Mediana">Mediana Empresa</option>
+                                <option value="Grande">Grande Empresa</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Ciudad Sede:</label>
+                            <input type="text" name="ciudad" required placeholder="Ej. Milagro" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <h3 class="text-sm font-bold text-blue-600 uppercase tracking-wider border-b border-blue-50 pb-2">🚀 Software Candidato FLOSS</h3>
+                        
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Nombre del Software / Sistema:</label>
+                            <input type="text" name="nombre_sistema" required placeholder="Ej. Linux Ubuntu Server, Odoo ERP" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                        </div>
+
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Versión del Software:</label>
+                            <input type="text" name="version_software" required placeholder="Ej. 24.04 LTS, 17.0" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                        </div>
+
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Proveedor / Comunidad Desarrolladora:</label>
+                            <input type="text" name="proveedor" required placeholder="Ej. Canonical Ltd, Comunidad Odoo" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                        </div>
+
+                        <div class="flex flex-col space-y-1.5">
+                            <label class="text-xs font-bold text-slate-500">Tipo de Licencia de Software:</label>
+                            <select name="tipo_licencia" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500 transition-all bg-slate-50/50">
+                                <option value="GPL v3">GNU GPL v3</option>
+                                <option value="MIT">MIT License</option>
+                                <option value="Apache 2.0">Apache License 2.0</option>
+                                <option value="AGPL">GNU AGPL v3</option>
+                            </select>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 pt-6 border-t border-slate-100">
+                    <a href="{% url 'vista_configurar_auditoria' %}?cancelar=true" class="w-full sm:w-1/3 text-center bg-slate-100 hover:bg-slate-200 text-slate-500 font-bold text-sm py-4 rounded-xl transition-all tracking-wide flex items-center justify-center">
+                        Cancelar e ir al Dashboard ⏱️
+                    </a>
+                    <button type="submit" class="w-full sm:w-2/3 bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm py-4 rounded-xl shadow-md shadow-blue-600/10 tracking-wide transition-all duration-200 transform active:scale-[0.99]">
+                        Registrar Configuración e Iniciar Auditoría 🚀
+                    </button>
+                </div>
+            </form>
+
+        </div>
+    </main>
+
+    <footer class="text-center py-6 text-xs text-slate-400 font-medium select-none">
+        GUIOSS PRO-MAX - UNEMI 2026
+    </footer>
+
+</body>
+</html>

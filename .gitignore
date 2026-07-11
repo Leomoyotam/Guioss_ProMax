@@ -1,0 +1,24 @@
+# --- Entorno Virtual ---
+# Ignora la carpeta verde de la imagen para no subir gigas de librerías
+venv/
+
+# --- Base de Datos Local de Django ---
+# Evita que se suba la base de datos de pruebas que genera Django por defecto
+*.sqlite3
+
+# --- Archivos de Datos (CSV) ---
+# Si estos archivos cambian constantemente o son pesados, es mejor no trackearlos
+factors.csv
+guiosad_data.csv
+
+# --- Archivos temporales de Python (Caché) ---
+# Evita subir carpetas "__pycache__" que Python crea automáticamente al ejecutar "manage.py" o "cargar_matrices.py"
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# --- Configuración del Editor ---
+# Ignora configuraciones locales si usas VS Code u otro editor
+.vscode/
+.idea/

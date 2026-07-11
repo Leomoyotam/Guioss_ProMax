@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nueva Contraseña - GUIOS PRO-MAX</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex items-center justify-center p-4 font-sans">
+
+    <div class="w-full max-w-md bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+        <div class="text-center mb-6">
+            <h2 class="text-2xl font-bold text-slate-900">Nueva Contraseña</h2>
+            <p class="text-sm text-slate-400 mt-1">Establece tus nuevas credenciales de acceso para el sistema</p>
+        </div>
+
+        {% if messages %}
+            <div class="mb-4 space-y-1">
+                {% for message in messages %}
+                    <div class="p-2.5 rounded-lg text-xs font-semibold text-center border {% if message.tags == 'error' %}bg-red-50 text-red-500 border-red-100{% else %}bg-emerald-50 text-emerald-600 border-emerald-100{% endif %}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            
+            <div>
+                <label class="block text-sm font-medium text-slate-600 mb-1.5">Nueva Contraseña:</label>
+                <div class="relative">
+                    <input type="password" id="input-password" name="contrasena" required minlength="8" placeholder="Mínimo 8 caracteres"
+                           class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    
+                    <button type="button" id="btn-toggle-password" class="absolute inset-y-0 right-4 flex items-center text-slate-400 hover:text-slate-600 transition-colors focus:outline-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-slate-600 mb-1.5">Confirmar Nueva Contraseña:</label>
+                <div class="relative">
+                    <input type="password" id="input-confirm" name="confirmar_contrasena" required minlength="8" placeholder="Repite la contraseña"
+                           class="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                    
+                    <button type="button" id="btn-toggle-confirm" class="absolute inset-y-0 right-4 flex items-center text-slate-400 hover:text-slate-600 transition-colors focus:outline-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-md shadow-blue-600/10 text-sm tracking-wide mt-2">
+                Actualizar Contraseña
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const btnTogglePass = document.getElementById('btn-toggle-password');
+        const inputPassword = document.getElementById('input-password');
+        btnTogglePass.addEventListener('click', () => {
+            inputPassword.type = inputPassword.type === 'password' ? 'text' : 'password';
+        });
+
+        const btnToggleConfirm = document.getElementById('btn-toggle-confirm');
+        const inputConfirm = document.getElementById('input-confirm');
+        btnToggleConfirm.addEventListener('click', () => {
+            inputConfirm.type = inputConfirm.type === 'password' ? 'text' : 'password';
+        });
+    </script>
+
+</body>
+</html>

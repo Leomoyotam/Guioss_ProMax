@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paso 2: Evaluación de Subfactores - GUIOSPRO FLOSS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body x-data="{
+    perfilAbierto: false, 
+    modalBorrarAbierto: false, 
+    auditoriaABorrar: null,
+    nombreEmpresaABorrar: '',
+    factorActivoIndex: 0,
+    factores: [
+        {% for f in factores_cuestionario %}
+        {
+            id: 'dim_{{ f.id_dimension }}',
+            nombre: &quot;{{ f.nombre|escapejs }}&quot;,
+            dimension: &quot;{{ f.dimension|escapejs }}&quot;,
+            subfactores: [
+                {% for s in f.subfactores %}
+                {
+                    id: parseInt(&quot;{{ s.id_subfactor }}&quot;) || 0,
+                    nombre: &quot;{{ s.nombre|escapejs }}&quot;,
+                    importancia_sugerida: &quot;{{ s.importancia_sugerida|escapejs }}&quot;,
+                    valor: &quot;{{ s.valor_inicial|escapejs }}&quot;, 
+                    eliminado: false
+                }{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            ]
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ],
+
+    get factorActivo() {
+        return this.factores[this.factorActivoIndex] || { nombre: '', dimension: '', subfactores: [] };
+    },
+
+    get subfactoresVisibles() {
+        return this.factorActivo.subfactores ? this.factorActivo.subfactores.filter(s => !s.eliminado) : [];
+    },
+
+    get esUltimoFactor() {
+        return this.factorActivoIndex === (this.factores.length - 1);
+    },
+
+    get ponderacionMedia() {
+        let visibles = this.subfactoresVisibles;
+        if (visibles.length === 0) return '0.00';
+        let evaluados = visibles.filter(s => s.valor !== '');
+        if (evaluados.length === 0) return '0.00';
+        let suma = evaluados.reduce((acc, s) => acc + parseFloat(s.valor), 0);
+        return (suma / evaluados.length).toFixed(2);
+    },
+
+    get factorActualCompletado() {
+        let visibles = this.subfactoresVisibles;
+        if (visibles.length === 0) return true;
+        return visibles.every(s => s.valor !== '');
+    },
+
+    getLabelValor(valor) {
+        if (valor === '4.0' || valor === '4') return 'Muy Alto (4)';
+        if (valor === '3.0' || valor === '3') return 'Alto (3)';
+        if (valor === '2.0' || valor === '2') return 'Medio (2)';
+        if (valor === '1.0' || valor === '1') return 'Bajo (1)';
+        if (valor === '0.0' || valor === '0') return 'Muy Bajo (0)';
+        return 'Sin evaluar';
+    },
+
+    avanzarSiguiente() {
+        if (this.factorActualCompletado && !this.esUltimoFactor) {
+            this.factorActivoIndex++;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    },
+
+    guardarCambios() {
+        let respuestas = [];
+        this.factores.forEach(f => {
+            f.subfactores.forEach(s => {
+                if (!s.eliminado && s.valor !== '') {
+                    respuestas.push({
+                        id_subfactor: s.id,
+                        valor_calificacion: parseFloat(s.valor),
+                        decisor_imp: 'Importante',
+                        sugerida_imp: s.importancia_sugerida
+                    });
+                }
+            });
+        });
+
+        fetch('{% url 'procesar_evaluacion_guios' %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({ respuestas: respuestas })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = &quot;{% url 'vista_resultados' %}&quot;;
+            } else {
+                alert('Error al procesar la evaluación: ' + (data.error || 'Desconocido'));
+            }
+        });
+    }
+}" class="bg-[#f4f6f9] min-h-screen font-sans antialiased text-slate-800 relative">
+
+    {% csrf_token %}
+
+    <!-- BARRA SUPERIOR INTEGRADA CON DROPDOWN DE PERFIL PREMIUM -->
+    <header class="bg-white px-12 py-4 flex justify-between items-center border-b border-slate-100 shadow-sm relative z-50">
+        <div>
+            <h1 class="text-xl font-black text-slate-900 tracking-tight">GUIOSPRO PRO MAX</h1>
+            <p class="text-xs text-slate-400 font-medium">Sistema de apoyo a la decisión para evaluar la adopción de soluciones FLOSS</p>
+        </div>
+        
+        <!-- Bloque de Perfil y Eventos de AlpineJS -->
+        <div class="flex items-center space-x-3 relative">
+            <div class="text-right hidden sm:block">
+                <p class="text-sm font-semibold text-slate-700">{{ request.session.usuario_nombre }}</p>
+                <p class="text-[11px] text-slate-400 font-medium">{{ request.session.usuario_correo }}</p>
+            </div>
+            
+            <!-- Botón Circular del Perfil -->
+            <button @click="perfilAbierto = !perfilAbierto" 
+                    @click.away="perfilAbierto = false"
+                    class="w-10 h-10 bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center text-white font-black text-sm shadow-md transition-transform active:scale-95 focus:outline-none">
+                LM
+            </button>
+
+            <!-- 🌌 MENÚ DESPLEGABLE FLOTANTE -->
+            <div x-show="perfilAbierto"
+                 x-transition:enter="transition ease-out duration-150"
+                 x-transition:enter-start="opacity-0 transform scale-95 -translate-y-2"
+                 x-transition:enter-end="opacity-100 transform scale-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-100"
+                 x-transition:leave-start="opacity-100 transform scale-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 transform scale-95 -translate-y-2"
+                 style="display: none;"
+                 class="absolute right-0 top-12 bg-white border border-slate-100 shadow-2xl rounded-2xl w-72 py-2 mt-1">
+                
+                <!-- Encabezado Interno del Dropdown -->
+                <div class="px-4 py-3 border-b border-slate-50">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Usuario firmado</p>
+                    <p class="text-sm font-bold text-slate-800 mt-0.5 truncate">{{ request.session.usuario_nombre }}</p>
+                    <p class="text-[11px] text-slate-400 truncate">{{ request.session.usuario_correo }}</p>
+                </div>
+
+                <!-- SECCIÓN REACTIVA: GESTIÓN DE AUDITORÍAS MÚLTIPLES -->
+                <div class="px-4 py-2 border-b border-slate-50">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Mis Auditorías</p>
+                    
+                    <a href="{% url 'vista_configurar_auditoria' %}" 
+                       class="flex items-center justify-center space-x-1.5 w-full bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-xs py-2 rounded-xl transition-colors mb-2">
+                        <span>➕</span>
+                        <span>Nueva Auditoría</span>
+                    </a>
+
+                    <!-- Listado dinámico de auditorías mostrando el nombre de la Empresa -->
+                    <div class="space-y-1 max-h-44 overflow-y-auto pr-1 text-xs">
+                        {% for eval in evaluaciones_usuario %}
+                            <div class="flex items-center space-x-1 group">
+                                <a href="{% url 'activar_auditoria' eval.id_evaluacion %}" 
+                                   class="flex-1 block px-2.5 py-2 rounded-lg font-bold transition-all border truncate {% if eval.id_evaluacion == id_evaluacion %}bg-slate-900 border-slate-900 text-white shadow-sm{% else %}bg-slate-50 border-slate-100 hover:bg-slate-100 text-slate-700{% endif %}"
+                                   title="Cambiar a {{ eval.id_proyecto.id_empresa.nombre_empresa }}">
+                                    {{ eval.id_proyecto.id_empresa.nombre_empresa|default:"Empresa por Configurar" }}
+                                </a>
+                                
+                                <button type="button" 
+                                        @click.stop="
+                                            auditoriaABorrar = '{{ eval.id_evaluacion }}';
+                                            nombreEmpresaABorrar = '{{ eval.id_proyecto.id_empresa.nombre_empresa|escapejs|default:'Empresa por Configurar' }}';
+                                            modalBorrarAbierto = true;
+                                        "
+                                        class="p-2 text-slate-300 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
+                                        title="Eliminar esta auditoría">
+                                    🗑️
+                                </button>
+                            </div>
+                        {% empty %}
+                            <div class="text-[11px] text-slate-400 italic py-1">No hay auditorías registradas.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Botón de logout nativo -->
+                <div class="pt-1">
+                    <a href="{% url 'logout_usuario' %}" 
+                       class="flex items-center space-x-2 px-4 py-2 text-xs font-bold text-red-500 hover:bg-red-50 transition-colors w-full text-left">
+                        <span>🚪</span>
+                        <span>Cerrar Sesión</span>
+                    </a>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <nav class="bg-white border-b border-slate-100 px-12 py-2 flex items-center space-x-2 relative z-40">
+        <a href="{% url 'vista_dashboard' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all"><span>📊 Dashboard</span></a>
+        <a href="{% url 'vista_factores' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all"><span>☑ Factores</span></a>
+        <a href="{% url 'vista_cuestionario' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 transition-all"><span>🌿 Subfactores</span></a>
+        <a href="{% url 'vista_resultados' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all"><span>📉 Resultados</span></a>
+        <a href="{% url 'vista_administracion' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all"><span>⚙ Administración</span></a>
+    </nav>
+
+    <header class="max-w-[1400px] mx-auto px-12 pt-8">
+        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Paso 2: Evaluación de Subfactores</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Evalúe el nivel de cumplimiento de cada subfactor para los factores relevantes</p>
+    </header>
+
+    <main class="max-w-[1400px] mx-auto px-12 py-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <aside class="lg:col-span-3 bg-white border border-slate-200/60 rounded-2xl p-4 shadow-sm space-y-3">
+            <div>
+                <h3 class="text-xs font-bold text-slate-900">Factores Relevantes</h3>
+                <p class="text-[11px] text-slate-400 mt-0.5">Seleccione un factor para evaluar</p>
+            </div>
+            <div class="space-y-2">
+                <template x-for="(f, index) in factores" :key="f.id">
+                    <button type="button" 
+                            @click="factorActivoIndex = index" 
+                            class="w-full text-left px-4 py-3 rounded-xl transition-all border flex flex-col space-y-1"
+                            :class="factorActivoIndex === index ? 'bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/10' : 'bg-white border-slate-100 hover:bg-slate-50 text-slate-700'">
+                        <span class="text-xs font-bold" :class="factorActivoIndex === index ? 'text-white' : 'text-slate-900'" x-text="f.nombre"></span>
+                        <span class="text-[10px] font-medium opacity-80" x-text="`${f.dimension} • ${f.subfactores.filter(s => !s.eliminado).length} subfactores`"></span>
+                    </button>
+                </template>
+            </div>
+        </aside>
+
+        <section class="lg:col-span-9 space-y-4">
+            
+            <div class="bg-white border border-slate-200/60 p-5 rounded-2xl shadow-sm flex justify-between items-center">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900" x-text="factorActivo.nombre"></h2>
+                    <span class="inline-block mt-1 bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider" x-text="factorActivo.dimension"></span>
+                </div>
+                <div class="text-right">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ponderación Media</p>
+                    <p class="text-2xl font-black text-blue-600 mt-0.5" x-text="ponderacionMedia"></p>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <template x-for="(s, index) in subfactoresVisibles" :key="s.id">
+                    <div class="bg-white border border-slate-200/60 rounded-2xl p-5 shadow-sm space-y-4 relative">
+                        
+                        <div class="flex justify-between items-start">
+                            <h4 class="text-xs font-bold text-slate-900 max-w-[92%]" x-text="`${index + 1}. ${s.nombre}`"></h4>
+                            <button type="button" @click="s.eliminado = true" class="text-slate-400 hover:text-red-500 text-sm p-1 transition-colors" title="Eliminar subfactor">
+                                🗑️
+                            </button>
+                        </div>
+
+                        <div class="space-y-2">
+                            <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Nivel de Cumplimiento</p>
+                            
+                            <div class="grid grid-cols-4 gap-4 bg-slate-50/50 p-3 rounded-xl border border-slate-100 text-xs font-semibold text-slate-600">
+                                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                                    <input type="radio" x-model="s.valor" value="1.0" :name="'radio_sub_' + s.id" class="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500">
+                                    <span>Muy Bajo</span>
+                                </label>
+                                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                                    <input type="radio" x-model="s.valor" value="2.0" :name="'radio_sub_' + s.id" class="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500">
+                                    <span>Bajo</span>
+                                </label>
+                                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                                    <input type="radio" x-model="s.valor" value="3.0" :name="'radio_sub_' + s.id" class="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500">
+                                    <span>Alto</span>
+                                </label>
+                                <label class="flex items-center space-x-2 cursor-pointer select-none">
+                                    <input type="radio" x-model="s.valor" value="4.0" :name="'radio_sub_' + s.id" class="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500">
+                                    <span>Muy Alto</span>
+                                </label>
+                            </div>
+
+                            <div class="pt-1 font-bold text-[11px]">
+                                <span class="bg-green-50 text-green-600 border border-green-100 px-2 py-0.5 rounded" x-show="s.valor !== ''" x-text="`Actual: ${getLabelValor(s.valor)}`"></span>
+                                <span class="bg-amber-50 text-amber-600 border border-amber-100 px-2 py-0.5 rounded" x-show="s.valor === ''">Actual: Sin evaluar</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </template>
+            </div>
+
+            <div class="flex justify-between items-center pt-2">
+                <button type="button" 
+                        @click="let n = prompt('Enunciado del nuevo subfactor:'); if(n && n.trim()) factorActivo.subfactores.push({id: Date.now(), nombre: n.trim(), importancia_sugerida: 'Importante', valor: '', eliminado: false});" 
+                        class="flex items-center space-x-2 bg-slate-50 hover:bg-slate-100 text-slate-700 active:bg-slate-200 border border-slate-200/80 font-bold text-xs px-5 py-2.5 rounded-xl shadow-sm transition-all hover:scale-[1.01]">
+                    <span class="text-blue-600 text-sm font-black">+</span>
+                    <span>Agregar Subfactor</span>
+                </button>
+                
+                <div class="flex items-center space-x-2">
+                    <button type="button" 
+                            @click="if(factorActivoIndex > 0) { factorActivoIndex--; window.scrollTo({ top: 0, behavior: 'smooth' }); }" 
+                            class="px-4 py-2 border border-slate-200 bg-white hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-500 transition-all"
+                            :disabled="factorActivoIndex === 0"
+                            :class="factorActivoIndex === 0 ? 'opacity-40 cursor-not-allowed' : ''">
+                        Anterior
+                    </button>
+
+                    <button type="button"
+                            x-show="!esUltimoFactor"
+                            @click="avanzarSiguiente()"
+                            class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-5 py-2 rounded-xl shadow-md transition-all flex items-center space-x-1"
+                            :disabled="!factorActualCompletado"
+                            :class="!factorActualCompletado ? 'opacity-40 cursor-not-allowed' : 'hover:scale-[1.02]'">
+                        <span>Continuar</span>
+                        <span>➔</span>
+                    </button>
+
+                    <button type="button"
+                            x-show="esUltimoFactor"
+                            @click="guardarCambios()"
+                            style="display: none;"
+                            class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-5 py-2 rounded-xl shadow-md transition-all"
+                            :disabled="!factorActualCompletado"
+                            :class="!factorActualCompletado ? 'opacity-40 cursor-not-allowed' : 'hover:scale-[1.02]'">
+                        Guardar Cambios
+                    </button>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- MODAL PERSONALIZADO DE CONFIRMACIÓN DE BORRADO -->
+    <div x-show="modalBorrarAbierto" 
+         style="display: none;" 
+         class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-50 transition-all duration-300">
+        
+        <div @click.away="modalBorrarAbierto = false" 
+             class="bg-white rounded-3xl border border-slate-100 shadow-2xl p-7 w-[440px] space-y-5 transition-transform transform scale-100">
+            
+            <div class="flex items-center space-x-3 text-red-500">
+                <span class="text-2xl">⚠️</span>
+                <h3 class="text-base font-black text-slate-900 tracking-tight">¿Eliminar esta auditoría?</h3>
+            </div>
+            
+            <div class="text-xs font-medium text-slate-500 leading-relaxed">
+                Estás a punto de borrar de forma permanente la auditoría configurada para:
+                <p class="font-bold text-slate-800 mt-2 bg-slate-50 border border-slate-100 p-3 rounded-xl truncate" x-text="nombreEmpresaABorrar"></p>
+                <p class="text-red-500/90 font-semibold mt-2">Esta acción no se puede deshacer y eliminará todas las respuestas vinculadas.</p>
+            </div>
+
+            <div class="flex justify-end space-x-2.5 pt-1 text-xs font-bold">
+                <button type="button" @click="modalBorrarAbierto = false" class="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 transition-colors focus:outline-none">Cancelar</button>
+                <button type="button" 
+                        @click="
+                            fetch('/auditoria/borrar/' + auditoriaABorrar + '/', {
+                                method: 'POST',
+                                headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+                            }).then(res => res.json()).then(data => {
+                                if(data.success) window.location.reload();
+                                else alert(data.error);
+                            });
+                        "
+                        class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl shadow-md shadow-red-500/10 transition-colors focus:outline-none">
+                    Eliminar Seguro
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="max-w-[1400px] mx-auto px-12 py-6 border-t border-slate-100 text-xs text-slate-400">
+        <span>GUIOSPRO FLOSS v1.0.0 - Módulo Cualitativo de Auditoría Basado en el Modelo Científico</span>
+    </footer>
+
+</body>
+</html>

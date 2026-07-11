@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paso 1: Factores Relevantes - GUIOSPRO FLOSS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body x-data="{ 
+    perfilAbierto: false, 
+    modalBorrarAbierto: false, 
+    auditoriaABorrar: null,
+    nombreEmpresaABorrar: '',
+    matriz: {},
+    listaFactores: [
+        {% for f in factores %}
+        {
+            id: '{{ f.id_dimension }}',
+            nombre: '{{ f.nombre|escapejs }}',
+            dimension: '{{ f.dimension|escapejs }}',
+            sugerida: '{{ f.sugerida|escapejs }}',
+            decisorVal: {% if f.decisor_inicial == 'Fundamental' %}3{% elif f.decisor_inicial == 'Opcional' %}1{% else %}2{% endif %},
+            alcance: '{{ f.alcance|escapejs }}',
+            eliminado: false
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ],
+    get totalesContador() {
+        let activos = this.listaFactores.filter(f => !f.eliminado).length;
+        return `${activos} factores relevantes de ${this.listaFactores.length} totales`;
+    }
+}" class="bg-[#f8fafc] min-h-screen font-sans antialiased text-slate-800">
+
+    <header class="bg-white px-12 py-4 flex justify-between items-center border-b border-slate-100 relative z-50">
+        <div>
+            <h1 class="text-xl font-black text-slate-900 tracking-tight">GUIOSPRO PRO MAX</h1>
+            <p class="text-xs text-slate-400 font-medium">Sistema de apoyo a la decisión para evaluar la adopción de soluciones FLOSS</p>
+        </div>
+        
+        <div class="flex items-center space-x-3 relative">
+            <div class="text-right hidden sm:block">
+                <p class="text-sm font-semibold text-slate-700">{{ request.session.usuario_nombre }}</p>
+                <p class="text-[11px] text-slate-400 font-medium">{{ request.session.usuario_correo }}</p>
+            </div>
+            
+            <button @click="perfilAbierto = !perfilAbierto" 
+                    @click.away="perfilAbierto = false"
+                    class="w-10 h-10 bg-blue-600 hover:bg-blue-700 rounded-full flex items-center justify-center text-white font-black text-sm shadow-md transition-transform active:scale-95 focus:outline-none">
+                {{ request.session.usuario_nombre|slice:":2"|upper|default:"LM" }}
+            </button>
+
+            <div x-show="perfilAbierto"
+                 x-transition:enter="transition ease-out duration-150"
+                 x-transition:enter-start="opacity-0 transform scale-95 -translate-y-2"
+                 x-transition:enter-end="opacity-100 transform scale-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-100"
+                 x-transition:leave-start="opacity-100 transform scale-100 translate-y-0"
+                 x-transition:leave-end="opacity-0 transform scale-95 -translate-y-2"
+                 style="display: none;"
+                 class="absolute right-0 top-12 bg-white border border-slate-100 shadow-2xl rounded-2xl w-72 py-2 mt-1">
+                
+                <div class="px-4 py-3 border-b border-slate-50">
+                    <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Usuario firmado</p>
+                    <p class="text-sm font-bold text-slate-800 mt-0.5 truncate">{{ request.session.usuario_nombre }}</p>
+                    <p class="text-[11px] text-slate-400 truncate">{{ request.session.usuario_correo }}</p>
+                </div>
+
+                <div class="px-4 py-2 border-b border-slate-50">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Mis Auditorías</p>
+                    
+                    <a href="{% url 'vista_configurar_auditoria' %}" 
+                       class="flex items-center justify-center space-x-1.5 w-full bg-blue-50 hover:bg-blue-100 text-blue-600 font-bold text-xs py-2 rounded-xl transition-colors mb-2">
+                        <span>➕</span>
+                        <span>Nueva Auditoría</span>
+                    </a>
+
+                    <div class="space-y-1 max-h-44 overflow-y-auto pr-1 text-xs">
+                        {% for eval in evaluaciones_usuario %}
+                            <div class="flex items-center space-x-1 group">
+                                <a href="{% url 'activar_auditoria' eval.id_evaluacion %}" 
+                                   class="flex-1 block px-2.5 py-2 rounded-lg font-bold transition-all border truncate {% if eval.id_evaluacion == id_evaluacion %}bg-slate-900 border-slate-900 text-white shadow-sm{% else %}bg-slate-50 border-slate-100 hover:bg-slate-100 text-slate-700{% endif %}"
+                                   title="Cambiar a {{ eval.id_proyecto.id_empresa.nombre_empresa }}">
+                                    {{ eval.id_proyecto.id_empresa.nombre_empresa|default:"Empresa por Configurar" }}
+                                </a>
+                                
+                                <button type="button" 
+                                        @click.stop="
+                                            auditoriaABorrar = '{{ eval.id_evaluacion }}';
+                                            nombreEmpresaABorrar = '{{ eval.id_proyecto.id_empresa.nombre_empresa|escapejs|default:'Empresa por Configurar' }}';
+                                            modalBorrarAbierto = true;
+                                        "
+                                        class="p-2 text-slate-300 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors"
+                                        title="Eliminar esta auditoría">
+                                    🗑️
+                                </button>
+                            </div>
+                        {% empty %}
+                            <div class="text-[11px] text-slate-400 italic py-1">No hay auditorías registradas.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="pt-1">
+                    <a href="{% url 'logout_usuario' %}" 
+                       class="flex items-center space-x-2 px-4 py-2 text-xs font-bold text-red-500 hover:bg-red-50 transition-colors w-full text-left">
+                        <span>🚪</span>
+                        <span>Cerrar Sesión</span>
+                    </a>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <nav class="bg-white border-b border-slate-100 px-12 py-2 flex items-center space-x-2 relative z-40">
+        <a href="{% url 'vista_dashboard' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all">
+            <span>📊 Dashboard</span>
+        </a>
+        <a href="{% url 'vista_factores' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 text-slate-800 transition-all">
+            <span>☑ Factores</span>
+        </a>
+        <a href="{% url 'vista_cuestionario' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all">
+            <span>🌿 Subfactores</span>
+        </a>
+        <a href="{% url 'vista_resultados' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 transition-all">
+            <span>📉 Resultados</span>
+        </a>
+        <a href="{% url 'vista_administracion' %}" class="flex items-center space-x-1 px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all">
+            <span>⚙ Administración</span>
+        </a>    
+    </nav>
+
+    <main class="max-w-[1400px] mx-auto px-12 py-8 space-y-6">
+        
+        <div>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Paso 1: Factores Relevantes</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Evalúe la importancia de cada factor según las necesidades de su organización</p>
+        </div>
+
+        <div class="bg-white border border-slate-100 rounded-2xl shadow-sm p-6 space-y-6">
+            <div>
+                <h3 class="text-sm font-bold text-slate-900">Factores de Evaluación</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Ajuste la importancia del decisor para cada factor y confirme el alcance</p>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-[11px] font-bold text-slate-400 uppercase border-b border-slate-100">
+                            <th class="py-3 px-4">Factor</th>
+                            <th class="py-3 px-4">Dimensión</th>
+                            <th class="py-3 px-4">Imp. Sugerida</th>
+                            <th class="py-3 px-4 w-[240px]">Imp. Decisor</th>
+                            <th class="py-3 px-4 text-center">Imp. Relativa</th>
+                            <th class="py-3 px-4">Alcance</th>
+                            <th class="py-3 px-4 text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs font-semibold text-slate-600">
+                        <template x-for="(f, index) in listaFactores" :key="f.id">
+                            <tr x-show="!f.eliminado" 
+                                x-data="{
+                                    get textoDecisor() {
+                                        return f.decisorVal == 3 ? 'Fundamental' : f.decisorVal == 2 ? 'Importante' : 'Opcional';
+                                    },
+                                    get impRelativa() {
+                                        let sug = (f.sugerida === 'Fundamental') ? 4.0 : (f.sugerida === 'Importante') ? 3.0 : 2.0;
+                                        let dec = f.decisorVal == 3 ? 4.0 : f.decisorVal == 2 ? 3.0 : 2.0;
+                                        return ((sug + dec) / 2).toFixed(1);
+                                    }
+                                }"
+                                x-data-ignore
+                                x-init="matriz[f.id] = { id: f.id, nombre: f.nombre, decisor: textoDecisor, alcance: f.alcance }"
+                                x-effect="if(!f.eliminado) { matriz[f.id].nombre = f.nombre; matriz[f.id].decisor = textoDecisor; matriz[f.id].alcance = f.alcance } else { delete matriz[f.id] }"
+                                class="hover:bg-slate-50/40 transition-colors">
+                                
+                                <td class="py-4 px-4 font-bold text-slate-900" x-text="f.nombre"></td>
+                                
+                                <td class="py-4 px-4">
+                                    <span class="px-2.5 py-1 rounded-md text-[10px] font-bold border bg-slate-50 border-slate-200 text-slate-500" x-text="f.dimension"></span>
+                                </td>
+
+                                <td class="py-4 px-4 text-slate-400 font-medium" x-text="f.sugerida"></td>
+                                
+                                <td class="py-4 px-4 space-y-1">
+                                    <input type="range" min="1" max="3" step="1" x-model="f.decisorVal" class="w-full accent-slate-900 cursor-pointer h-1 bg-slate-100 rounded-lg appearance-none">
+                                    <div class="flex justify-between text-[9px] font-bold text-slate-400 px-0.5 uppercase tracking-wider">
+                                        <span :class="f.decisorVal == 1 ? 'text-blue-600 font-black' : ''">Opcional</span>
+                                        <span :class="f.decisorVal == 2 ? 'text-blue-600 font-black' : ''">Importante</span>
+                                        <span :class="f.decisorVal == 3 ? 'text-blue-600 font-black' : ''">Fundamental</span>
+                                    </div>
+                                </td>
+                                
+                                <td class="py-4 px-4 text-center font-black text-blue-600 text-sm" x-text="impRelativa"></td>
+
+                                <td class="py-4 px-4">
+                                    <select x-model="f.alcance" class="bg-slate-50 border border-slate-200 rounded-lg p-1.5 font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-[11px]">
+                                        <option value="Interno">Interno</option>
+                                        <option value="Externo">Externo</option>
+                                        <option value="Ambos">Ambos</option>
+                                    </select>
+                                </td>
+
+                                <td class="py-4 px-4 text-center">
+                                    <div class="flex items-center justify-center space-x-3">
+                                        <button @click="let nuevoNom = prompt('Editar nombre del factor:', f.nombre); if(nuevoNom) f.nombre = nuevoNom" class="text-slate-400 hover:text-blue-600 text-sm transition-colors" title="Editar">
+                                            📝
+                                        </button>
+                                        <button @click="f.eliminado = true" class="text-slate-400 hover:text-red-500 text-sm transition-colors" title="Eliminar">
+                                            🗑️
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="flex justify-between items-center pt-2 select-none">
+                <span class="text-xs font-bold text-slate-400" x-text="totalesContador"></span>
+
+                <button @click="guardarFactores()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-6 py-3 rounded-xl shadow-md transition-all">
+                    Guardar y Continuar
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <div x-show="modalBorrarAbierto" 
+         style="display: none;" 
+         class="fixed inset-0 bg-slate-900/40 backdrop-blur-md flex items-center justify-center z-50 transition-all duration-300">
+        
+        <div @click.away="modalBorrarAbierto = false" 
+             class="bg-white rounded-3xl border border-slate-100 shadow-2xl p-7 w-[440px] space-y-5 transition-transform transform scale-100">
+            
+            <div class="flex items-center space-x-3 text-red-500">
+                <span class="text-2xl">⚠️</span>
+                <h3 class="text-base font-black text-slate-900 tracking-tight">¿Eliminar esta auditoría?</h3>
+            </div>
+            
+            <div class="text-xs font-medium text-slate-500 leading-relaxed">
+                Estás a punto de borrar de forma permanente la auditoría configurada para:
+                <p class="font-bold text-slate-800 mt-2 bg-slate-50 border border-slate-100 p-3 rounded-xl truncate" x-text="nombreEmpresaABorrar"></p>
+                <p class="text-red-500/90 font-semibold mt-2">Esta acción no se puede deshacer y eliminará todas las respuestas vinculadas.</p>
+            </div>
+
+            <div class="flex justify-end space-x-2.5 pt-1 text-xs font-bold">
+                <button type="button" @click="modalBorrarAbierto = false" class="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-500 transition-colors focus:outline-none">Cancelar</button>
+                <button type="button" 
+                        @click="
+                            fetch('/auditoria/borrar/' + auditoriaABorrar + '/', {
+                                method: 'POST',
+                                headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+                            }).then(res => res.json()).then(data => {
+                                if(data.success) window.location.reload();
+                                else alert(data.error);
+                            });
+                        "
+                        class="px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl shadow-md shadow-red-500/10 transition-colors focus:outline-none">
+                    Eliminar Seguro
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="max-w-[1400px] mx-auto px-12 py-6 border-t border-slate-100 text-xs text-slate-400 flex justify-between select-none">
+        <span>GUIOSPRO FLOSS v1.0.0 - Sistema de evaluación de adopción de software libre</span>
+        <div class="space-x-3"><span>Ayuda</span><span>Documentación</span><span>Acerca de</span></div>
+    </footer>
+
+</body>
+</html>
